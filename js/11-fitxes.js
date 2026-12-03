@@ -635,22 +635,26 @@ function sheetMemberStats(mid, pid) {
   if (!m) return;
   const { season } = seasonCfg(), prod = S.productions.get(pid);
   const scope = prod ? { kind: 'prod', id: prod.id, name: prod.name } : pid === 'season' ? { kind: 'range', from: season.from, to: season.to, name: season.name } : currentScope();
-  const st = computeStats(scope, m.section);
+  const st = computeStats(scope, m.section, 'now');
   const rs = scope.kind === 'prod' ? ruleStatus(scope.id, m) : null;
   const r = st.rows.find(x => x.m.id === mid) || { ...emptyCounts(), hist: [], notes: [] };
+  const rAll = computeStats(scope, m.section, 'all').rows.find(x => x.m.id === mid) || emptyCounts();
+  const counted = r.P + r.R + r.FJ + r.FNJ;
   const hist = sessionDetail(m, r.hist, scope.kind === 'prod' ? scope.id : null);
   openSheet({
     title: m.name,
     body: `<div class="eyebrow u-mb-10">${SEC[m.section].name} · ${esc(scope.name)}</div>
-      ${rs ? `<div class="notice rs-note rs-${rs.status === 'ok' || rs.status === 'risk' ? rs.status : 'out'}">
-        <b>${rs.status === 'ok' ? `Compleix la norma del ${minAttendance()}%` : rs.status === 'risk' ? 'En risc de no poder fer el concert' : 'No pot fer el concert'}</b>
-        <span>Assistència als assajos: ${pct(rs.cur)} (${rs.att} de ${rs.att + rs.abs})${rs.remaining ? ` · queden ${rs.remaining} assajos, màxim possible ${pct(rs.best)}` : ''}.</span></div>` : ''}
+      ${rs ? `<div class="notice rs-note rs-${rs.status}">
+        <b>${rs.status === 'ok' ? `Compleix la norma del ${minAttendance()}%` : rs.status === 'risk' ? 'En risc de no poder fer el concert' : rs.status === 'aud' ? 'Només pot fer el concert si passa una audició' : 'No pot fer el concert'}</b>
+        <span>Assistència als assajos: ${attPct(rs.cur)} (${rs.att} de ${rs.att + rs.abs})${rs.remaining ? ` · queden ${rs.remaining} assajos, màxim possible ${attPct(rs.best)}` : ''}.</span></div>` : ''}
       ${leaveText(m) ? `<p class="muted u-m-0-0-10 u-fs-t-13">${leaveText(m)}</p>` : ''}
       <div class="kpis u-gtc-repeat-2-1fr">
-        <div class="kpi"><div class="kpi-v">${pct(rate(r))}</div><div class="kpi-l">Assistència</div></div>
-        <div class="kpi"><div class="kpi-v">${r.min}<small>min</small></div><div class="kpi-l">${r.R === 1 ? '1 retard' : `${r.R} retards`}</div></div>
+        <div class="kpi"><div class="kpi-v${counted ? ` band b-${attBand(rate(r))}` : ''}">${counted ? attPctBig(rate(r)) : '—'}</div><div class="kpi-l">Fins ara</div></div>
+        <div class="kpi"><div class="kpi-v">${rAll.mAll ? kpiPct(rate(rAll)) : '—'}</div><div class="kpi-l">${scope.kind === 'prod' ? 'De tota la producció' : 'De tota la temporada'}${rAll.pend ? ` · falten ${rAll.pend === 1 ? '1 sessió' : `${rAll.pend} sessions`}` : ''}</div></div>
+        <div class="kpi"><div class="kpi-v">${minsKpi(r.min)}</div><div class="kpi-l">${r.R === 1 ? '1 retard' : `${r.R} retards`}</div></div>
         <div class="kpi ${r.FNJ ? 'alert' : ''}"><div class="kpi-v">${r.FNJ}</div><div class="kpi-l">Faltes no justificades</div></div>
         <div class="kpi"><div class="kpi-v">${r.FJ}</div><div class="kpi-l">Faltes justificades</div></div>
+        <div class="kpi"><div class="kpi-v">${minsKpi(r.mDone)}</div><div class="kpi-l">d’assaig fet, de ${esc(minsText(rAll.mAll))}</div></div>
       </div>
       <div class="section-title u-mt-20"><h3 class="eyebrow">Sessió a sessió</h3></div>
       ${hist || '<p class="muted">Encara no hi ha sessions passades.</p>'}

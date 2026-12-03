@@ -271,8 +271,8 @@ function rsvpPill(session, m) {
 function ruleTag(session, m) {
   const r = ruleStatus(session.prodId, m);
   if (!r || r.status === 'ok') return '';
-  const label = r.status === 'out' ? `No arriba al ${minAttendance()}%` : `En risc · ${pct(r.cur)}`;
-  return `<span class="rule ${r.status}" title="Assistència a ${esc(S.productions.get(session.prodId)?.name || '')}: ${pct(r.cur)}">${label}</span>`;
+  const label = r.status === 'out' ? `No arriba al ${minAudition() || minAttendance()}%` : r.status === 'aud' ? `Audició · ${attPct(r.cur)}` : `En risc · ${attPct(r.cur)}`;
+  return `<span class="rule ${r.status}" title="Assistència a ${esc(S.productions.get(session.prodId)?.name || '')}: ${attPct(r.cur)}">${label}</span>`;
 }
 function noticeHtml(session, m, mk) {
   const list = absencesFor(session.id, m.id);

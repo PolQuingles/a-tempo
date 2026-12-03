@@ -2748,3 +2748,19 @@ button.rep-row:hover{background:var(--surface-2)}
 .u-w-max-content{width:max-content!important}
 .u-ws-pre-wrap{white-space:pre-wrap!important}
 .u-ws-nowrap{white-space:nowrap!important}
+/* ---------- Franges d'assistència (vegeu attBand): verd, la norma; taronja, amb audició; vermell, per sota ---------- */
+:root{--band-hi:var(--p-text);--band-mid:#B45F06;--band-lo:var(--fnj-text)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--band-mid:#F5A54A}}
+:root[data-theme="dark"]{--band-mid:#F5A54A}
+.band.b-hi{color:var(--band-hi)}
+.band.b-mid{color:var(--band-mid)}
+.band.b-lo{color:var(--band-lo)}
+.band small{color:inherit;opacity:.75}
+.rule.aud{background:var(--fj-soft);color:var(--band-mid)}
+.ru.b-mid .ru-b i{background:var(--fj)}
+.ru.b-mid .ru-b i.best{background:color-mix(in srgb, var(--fj) 30%, var(--surface-2))}
+.ru.b-lo .ru-b i{background:var(--fnj)}
+.ru.b-lo .ru-b i.best{background:color-mix(in srgb, var(--fnj) 25%, var(--surface-2))}
+.ru-b u.aud{background:var(--band-mid);opacity:.8}
+.norm-hint.mid,.notice.rs-note.rs-aud{background:var(--fj-soft)}
+.mode-row{display:flex;justify-content:flex-start;margin:4px 0 10px}

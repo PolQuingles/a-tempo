@@ -602,7 +602,8 @@ function myRunningProductionIds(me) {
 }
 // mAll = minuts de les sessions on se l'esperava; mDone = minuts que hi ha estat (un retard hi resta els minuts que ha fet tard,
 // i marxar abans d'hora, els que s'ha perdut del final). left = quantes vegades ha marxat abans, i leftMin, quants minuts.
-const emptyCounts = () => ({ P: 0, R: 0, FJ: 0, FNJ: 0, NP: 0, min: 0, left: 0, leftMin: 0, mAll: 0, mDone: 0 });
+// pend = sessions que encara s'han de fer (només a la vista de tota la producció: compten a mAll, però no a mDone).
+const emptyCounts = () => ({ P: 0, R: 0, FJ: 0, FNJ: 0, NP: 0, min: 0, left: 0, leftMin: 0, mAll: 0, mDone: 0, pend: 0 });
 const clockMins = t => /^\d{1,2}:\d{2}$/.test(t || '') ? +t.slice(0, -3) * 60 + +t.slice(-2) : null;
 /** Minuts que compta una sessió: el temps d'assaig, si s'ha posat (un cap de setmana amb pauses i àpats); si no, de l'hora
  *  d'inici a la de final; i si no en té, dues hores (com al calendari). */
@@ -701,47 +702,101 @@ function currentScope() {
   return p ? { kind: 'prod', id: p.id, name: p.name } : null;
 }
 
-function computeStats(scope, secFilter) {
+/** Les estadístiques d'un període (una producció o unes dates), per persona, per corda i per sessió. mode:
+ *  · 'past': només les sessions fetes (un dia passat, o d'avui amb llista). És el que val per als certificats.
+ *  · 'now': les fetes i, de les que han de venir, les absències ja avisades (com va ara cadascú: qui ha avisat que faltarà
+ *    a tres assajos ja ho veu al seu percentatge).
+ *  · 'all': sobre totes les sessions del període: les que falten compten com a no fetes (pend). Si hi ha deu assajos
+ *    iguals i se n'ha fet un, qui hi ha anat té un 10%; a la vista 'now', un 100%.
+ *  counted (sessió a sessió) només porta les sessions fetes. */
+function computeStats(scope, secFilter, mode = 'past') {
   const base = scope.kind === 'prod' ? allSessions(scope.id) : allSessions().filter(s => s.date >= scope.from && s.date <= scope.to);
-  const sessions = base.filter(s => s.date <= TODAY);
+  const used = new Set();
   const ctx = scope.kind === 'prod' ? scope.id : null;
   const members = [...S.members.values()].filter(m => !secFilter || m.section === secFilter);
   const per = new Map(members.map(m => [m.id, { m, ...emptyCounts(), hist: [], notes: [] }]));
   const tot = emptyCounts();
   const bySec = Object.fromEntries(SECTIONS.map(s => [s.id, emptyCounts()]));
   const bySession = [];
-  for (const s of sessions) {
+  for (const s of base) {
     const c = emptyCounts();
     let any = false;
     for (const m of members) {
       if (!convoked(s, m.section)) continue;
-      const mk = hasData(s, m.section) ? effMark(s, m, ctx) : null;
       const rec = per.get(m.id);
-      rec.hist.push({ s, mk });
-      if (!mk) continue;
-      any = true;
-      for (const x of [c, tot, rec, bySec[m.section]]) countMark(x, s, mk, ctx);
-      if (mk.note) rec.notes.push({ s, mk });
+      const done = hasData(s, m.section);
+      if (s.date < TODAY || (s.date === TODAY && done)) {
+        const mk = done ? effMark(s, m, ctx) : null;
+        rec.hist.push({ s, mk });
+        used.add(s.id);
+        if (!mk) continue;
+        any = true;
+        for (const x of [c, tot, rec, bySec[m.section]]) countMark(x, s, mk, ctx);
+        if (mk.note) rec.notes.push({ s, mk });
+        continue;
+      }
+      // Encara no s'ha fet (o avui, sense llista).
+      if (s.date === TODAY) { rec.hist.push({ s, mk: null }); used.add(s.id); }
+      if (mode === 'past') continue;
+      const mk = effMark(s, m, ctx);
+      if (mk && (mk.s === 'FJ' || mk.s === 'FNJ')) {
+        if (s.date > TODAY) rec.hist.push({ s, mk, ahead: true });
+        used.add(s.id);
+        for (const x of [tot, rec, bySec[m.section]]) countMark(x, s, mk, ctx);
+        if (mk.note) rec.notes.push({ s, mk });
+      } else if (!mk && mode === 'all') {
+        used.add(s.id);
+        const all = markMins(s, { s: 'FJ' }, ctx).all;
+        for (const x of [tot, rec, bySec[m.section]]) { x.pend++; x.mAll += all; }
+      }
     }
     if (any) bySession.push({ s, c });
   }
   const rows = [...per.values()].filter(r => r.m.active !== false || (r.P + r.R + r.FJ + r.FNJ + r.NP) > 0);
-  return { sessions, all: base, counted: bySession, tot, bySec, rows };
+  const sessions = base.filter(s => s.date <= TODAY || used.has(s.id));
+  return { sessions, all: base, counted: bySession, tot, bySec, rows, mode };
 }
 
 /* ---------- Norma: assistència mínima per fer el concert ---------- */
 // RULE_SKIP (concerts, actuacions i «Altres») depèn del tipus d'agrupació: vegeu applyGroupConfig.
 const minAttendance = () => Math.min(100, Math.max(1, +S.config.minAttendance || 80));
-/** status: ok | risk (below now, can still reach it) | out (cannot reach it any more) | null (no data / not in it).
+/** L'audició: qui no arriba a la norma però sí a aquest percentatge pot fer el concert si la passa (Ajustos › Norma).
+ *  null si no n'hi ha (no s'ha posat, o no és per sota de la norma). */
+const minAudition = () => { const v = +S.config.minAudition; return v > 0 && v < minAttendance() ? v : null; };
+/** La franja d'un percentatge (fracció) respecte de la norma: 'hi' (hi arriba, verd), 'mid' (només amb audició, taronja) o
+ *  'lo' (vermell). Es compara com a ruleStatus, sense arrodonir. */
+function attBand(v) {
+  if (v == null) return '';
+  if (v >= minAttendance() / 100) return 'hi';
+  const a = minAudition();
+  return a && v >= a / 100 ? 'mid' : 'lo';
+}
+/** El percentatge d'assistència, sense que l'arrodoniment el faci saltar de franja: un 79,6% amb la norma del 80% és «79%». */
+function attPct(v) {
+  if (v == null) return '—';
+  let n = Math.round(v * 100);
+  const b = attBand(v), a = minAudition();
+  if (b !== 'hi' && n >= minAttendance()) n = minAttendance() - 1;
+  if (b === 'lo' && a && n >= a) n = a - 1;
+  return n + '%';
+}
+/** El mateix per a les xifres grans (vegeu .kpi-v). */
+const attPctBig = v => attPct(v).replace('%', '<small>%</small>');
+/** El percentatge pintat amb el color de la seva franja. */
+const attPctHtml = (v, cls = '') => v == null ? '—' : `<span class="band b-${attBand(v)}${cls ? ' ' + cls : ''}">${attPct(v)}</span>`;
+/** status: ok | risk (ara és a sota, però encara hi pot arribar) | aud (ja no hi arriba, però sí al mínim de l'audició: vegeu
+ *  minAudition) | out (ja no hi pot arribar) | null (sense dades o no la fa).
  *  Es compta en minuts, com les estadístiques: att/abs/remaining són assajos, i attM/absM/remM, els minuts (d'una sessió
- *  compartida, només la part d'aquesta producció: vegeu partMins). */
+ *  compartida, només la part d'aquesta producció: vegeu partMins). Les absències ja avisades d'assajos que han de venir hi
+ *  compten com a faltes, no com a assajos que queden. */
 function ruleStatus(prodId, member) {
   if (!prodId || isExcluded(prodId, member.id)) return null;
   const min = minAttendance() / 100;
   let att = 0, abs = 0, remaining = 0, attM = 0, absM = 0, remM = 0;
   for (const s of allSessions(prodId)) {
     if (RULE_SKIP.has(s.type) || !convoked(s, member.section)) continue;
-    const marked = s.date <= TODAY && hasData(s, member.section) ? effMark(s, member, prodId) : null;
+    let marked = s.date <= TODAY && hasData(s, member.section) ? effMark(s, member, prodId) : null;
+    if (!marked && s.date > TODAY) { const f = effMark(s, member, prodId); if (f && (f.s === 'FJ' || f.s === 'FNJ')) marked = f; }
     if (!marked) { if (s.date >= TODAY && !onLeave(member, s.date)) { remaining++; remM += partMins(s, prodId); } continue; }
     const mm = markMins(s, marked, prodId);
     if (!mm) continue;
@@ -751,7 +806,8 @@ function ruleStatus(prodId, member) {
   if (!(att + abs)) return null;
   const done = attM + absM;
   const cur = attM / done, best = (attM + remM) / (done + remM);
-  return { cur, best, att, abs, remaining, attM, absM, remM, status: best < min ? 'out' : cur < min ? 'risk' : 'ok' };
+  const aud = minAudition() / 100 || null;
+  return { cur, best, att, abs, remaining, attM, absM, remM, status: best < min ? (aud != null && best >= aud ? 'aud' : 'out') : cur < min ? 'risk' : 'ok' };
 }
 
 /* ---------- Absence notices ---------- */

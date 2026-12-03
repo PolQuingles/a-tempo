@@ -389,6 +389,7 @@ const actions = {
   'stats-prod': el => { ui.statsProd = el.dataset.id; ui.statsScope = 'prod'; render(); },
   'stats-sec': el => { ui.statsSec = el.dataset.sec; saveUI(); render(); },
   'stats-sort': el => { ui.statsSort = el.dataset.k; saveUI(); render(); },
+  'stats-mode': el => { ui.statsMode = el.dataset.k; saveUI(); render(); },
   // L'arxiu de partitures (18b-arxiu): l'equip i els arxivers.
   'archive': el => { closeSheet(); sheetArchive(el.dataset.pid); },
   'arx-kit': el => { closeSheet(); sheetKit(el.dataset.sec || ''); },
@@ -503,6 +504,10 @@ document.addEventListener('input', e => {
   } else if (kind === 'cfg-min') {
     clearTimeout(bindTimer);
     bindTimer = setTimeout(() => { const v = parseInt(el.value, 10); if (v > 0 && v <= 100) saveConfig({ minAttendance: v }); }, 500);
+  } else if (kind === 'cfg-aud') {
+    // L'audició: en blanc, sense; si no és per sota de la norma, no compta (vegeu minAudition).
+    clearTimeout(bindTimer);
+    bindTimer = setTimeout(() => { const v = parseInt(el.value, 10); if (!el.value.trim()) saveConfig({ minAudition: 0 }); else if (v > 0 && v <= 100) saveConfig({ minAudition: v }); }, 500);
   } else if (kind === 'cfg-name' || kind === 'cfg-alert' || kind === 'cfg-short') {
     clearTimeout(bindTimer);
     bindTimer = setTimeout(() => {

@@ -396,13 +396,14 @@ function leaderNowCard() {
 function prodPulseCard() {
   const pid = currentProductionId(), prod = pid && S.productions.get(pid);
   if (!prod) return '';
-  const st = computeStats({ kind: 'prod', id: prod.id, name: prod.name }, '');
+  const st = computeStats({ kind: 'prod', id: prod.id, name: prod.name }, '', 'now');
   if (!st.counted.length) return '';
   const rs = membersOf(null).map(m => ruleStatus(prod.id, m)).filter(Boolean);
-  const out = rs.filter(r => r.status === 'out').length, risk = rs.filter(r => r.status === 'risk').length;
+  const n = k => rs.filter(r => r.status === k).length;
+  const out = n('out'), aud = n('aud'), risk = n('risk');
   return `<section class="pulse prod-tone" style="--ph:${prodHue(prod)}"><div class="pu-h"><span class="eyebrow"><i class="pdot"></i>${esc(prod.name)}</span><span class="m">${st.counted.length} de ${st.all.length} sessions</span></div>
-    <div class="pu-k"><div><b>${Math.round(rate(st.tot) * 100)}<small>%</small></b><span>d’assistència</span></div>
-      <div class="${risk ? 'warn' : ''}"><b>${risk}</b><span>en risc</span></div><div class="${out ? 'bad' : ''}"><b>${out}</b><span>no arriben a la norma</span></div></div>
+    <div class="pu-k"><div><b class="band b-${attBand(rate(st.tot))}">${attPctBig(rate(st.tot))}</b><span>d’assistència</span></div>
+      <div class="${risk ? 'warn' : ''}"><b>${risk}</b><span>en risc</span></div>${minAudition() ? `<div class="${aud ? 'warn' : ''}"><b>${aud}</b><span>amb audició</span></div>` : ''}<div class="${out ? 'bad' : ''}"><b>${out}</b><span>no arriben a la norma</span></div></div>
     <div class="pu-a"><button class="btn btn-sm" data-act="att-open" data-k="risk">Mira el risc</button><button class="btn btn-sm btn-ghost" data-act="att-open" data-k="stats">Estadístiques</button></div></section>`;
 }
 function secPendingCard() {

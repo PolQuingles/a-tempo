@@ -64,7 +64,14 @@ def cases(n, seed):
         attendance = {}
         for p in prods:
             for s in p["sessions"]:
-                if s["date"] > today.isoformat() or rnd.random() < .2:
+                if s["date"] > today.isoformat():
+                    # Absències ja avisades d'assajos que han de venir (i, de vegades, alguna marca que no ho és).
+                    for sec in SECS:
+                        ms = {m["id"]: {"s": rnd.choice(["FJ", "FJ", "FNJ", "P", "NP"])} for m in members if m["section"] == sec and rnd.random() < .3}
+                        if ms:
+                            attendance[f"{s['id']}_{sec}"] = {"sessionId": s["id"], "section": sec, "marks": ms}
+                    continue
+                if rnd.random() < .2:
                     continue
                 for sec in SECS:
                     ms = {m["id"]: {"s": rnd.choice(MARKS)} for m in members if m["section"] == sec and rnd.random() < .85}
@@ -87,6 +94,9 @@ def cases(n, seed):
         mn = rnd.choice([80, 80, 75, 60, 90, 100, 1, 66.5, None])
         if mn is not None:
             config["minAttendance"] = mn
+        au = rnd.choice([60, 60, 50, 70, None, None, 0, 95, "65", 80])   # de vegades per sobre de la norma: no compta
+        if au is not None:
+            config["minAudition"] = au
         out.append({"config": config, "members": members, "productions": prods, "attendance": attendance, "choices": choices,
                     "checks": [[p["id"], m["id"]] for p in prods for m in members]})
     return out
@@ -104,7 +114,7 @@ def python_side(c):
     today = datetime.date.today().isoformat()
     res = []
     for pid, mid in c["checks"]:
-        r = norma.rule_status(productions, sessions, c["attendance"], pid, mid, members[mid], today, norma.minimum(c["config"]), skip)
+        r = norma.rule_status(productions, sessions, c["attendance"], pid, mid, members[mid], today, norma.minimum(c["config"]), skip, norma.audition(c["config"]))
         res.append(r and {"status": r["status"], "att": r["att"], "abs": r["ab"], "remaining": r["remaining"], "cur": r["cur"], "best": r["best"]})
     return res
 
@@ -136,7 +146,7 @@ def main():
                     print(f"Cas {i}, producció {pid}, persona {mid}:\n  app:    {a}\n  avisos: {b}")
     states = sorted(x or "cap" for x in seen)
     print(f"{checked} comprovacions en {len(all_cases)} casos ({', '.join(states)}): {diff} diferències")
-    sys.exit(1 if diff or len(seen) < 4 else 0)
+    sys.exit(1 if diff or len(seen) < 5 else 0)
 
 
 if __name__ == "__main__":

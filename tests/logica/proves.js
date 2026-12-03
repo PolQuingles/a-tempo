@@ -399,6 +399,51 @@ prova('norma: una sessió compartida compta per a totes dues produccions', () =>
   igual(ruleStatus('q', S.members.get('a')).att + ruleStatus('q', S.members.get('a')).abs, 2, 'Q compta la compartida');
   igual(ruleStatus('p', S.members.get('a')).status, 'out', 'P només en té una');
 });
+prova('norma amb audició: qui ja no arriba a la norma però sí a l’audició, «aud»; per sota, fora', () => {
+  normaBase({ config: { minAttendance: 80, minAudition: 60 } });
+  igual(ruleStatus('p', S.members.get('b')).status, 'aud', 'com a màxim un 60%: amb audició');
+  igual(ruleStatus('p', S.members.get('a')).status, 'risk', 'encara pot arribar al 80%');
+  normaBase({ config: { minAttendance: 80, minAudition: 65 } });
+  igual(ruleStatus('p', S.members.get('b')).status, 'out', 'no arriba ni a l’audició');
+  normaBase({ config: { minAttendance: 80, minAudition: 80 } });
+  igual([minAudition(), ruleStatus('p', S.members.get('b')).status], [null, 'out'], 'una audició que no és per sota de la norma no compta');
+});
+prova('les franges: vermell, taronja (audició) i verd, sense que l’arrodoniment canviï de franja', () => {
+  escenari({ config: { minAttendance: 80, minAudition: 60 } });
+  igual([0.3, 0.6, 0.79, 0.8, 1].map(attBand), ['lo', 'mid', 'mid', 'hi', 'hi']);
+  igual([attPct(0.796), attPct(0.5996), attPct(0.8), attPct(0.6), attPct(null)], ['79%', '59%', '80%', '60%', '—']);
+  escenari({ config: { minAttendance: 80 } });
+  igual([0.3, 0.7, 0.8].map(attBand), ['lo', 'lo', 'hi'], 'sense audició, només dues franges');
+});
+prova('les absències ja avisades d’assajos que han de venir: compten a la vista d’ara i a la norma', () => {
+  normaBase({ attendance: { ...marks('s1', 'T', { a: 'P', b: 'FNJ' }), ...marks('s2', 'T', { a: 'FNJ', b: 'FNJ', c: 'P' }), ...marks('s3', 'T', { a: 'P', b: 'P', c: 'P' }),
+    s4_T: { sessionId: 's4', section: 'T', marks: { a: { s: 'FJ', note: 'Avisat: examen' }, c: { s: 'P' } } } } });
+  const r = ruleStatus('p', S.members.get('a'));
+  igual([r.att, r.abs, r.remaining, r.status], [2, 2, 1, 'out'], 'l’avís és una falta, no un assaig que queda');
+  prop(r.cur, 2 / 4); prop(r.best, 3 / 5);
+  igual(ruleStatus('p', S.members.get('c')).remaining, 2, 'una marca del futur que no és una falta no compta');
+  const row = (mode, id) => computeStats({ kind: 'prod', id: 'p' }, '', mode).rows.find(x => x.m.id === id);
+  prop(rate(row('past', 'a')), 2 / 3, 'només les fetes (certificats)');
+  prop(rate(row('now', 'a')), 2 / 4, 'ara: amb l’absència avisada');
+  igual(row('now', 'a').FJ, 1);
+  igual(computeStats({ kind: 'prod', id: 'p' }, '', 'now').counted.length, 3, 'sessió a sessió, només les fetes');
+});
+prova('les dues vistes: deu assajos iguals i, de moment, només el primer fet → 100% ara i 10% de tota la producció', () => {
+  escenari({
+    members: [{ id: 'a', name: 'A', section: 'S' }, { id: 'b', name: 'B', section: 'S', leaves: [{ from: D(5), to: D(6) }] }],
+    productions: [{ id: 'p', name: 'P', sessions: Array.from({ length: 10 }, (_, i) => ({ id: `s${i}`, date: D(i ? i * 3 : -1), type: 'Assaig', time: '19:00', end: '21:00' })) }],
+    attendance: marks('s0', 'S', { a: 'P', b: 'P' }),
+  });
+  const st = mode => computeStats({ kind: 'prod', id: 'p' }, '', mode);
+  const a = mode => st(mode).rows.find(x => x.m.id === 'a');
+  prop(rate(a('now')), 1, 'ara');
+  prop(rate(a('all')), 0.1, 'de tota la producció');
+  igual([a('all').pend, a('all').mAll, a('all').mDone], [9, 1200, 120]);
+  const b = st('all').rows.find(x => x.m.id === 'b');
+  igual(b.pend, 8, 'la baixa no és un assaig que falti');
+  igual(st('all').sessions.length, 10, 'totes les sessions');
+  igual(st('now').sessions.length, 1, 'ara, només la feta');
+});
 prova('les produccions per triar: en curs, properes i, al final, les acabades', () => {
   escenari({ members: [], productions: [
     { id: 'vella', name: 'V', start: D(-90), end: D(-60), sessions: [] }, { id: 'recent', name: 'R', start: D(-30), end: D(-5), sessions: [] },

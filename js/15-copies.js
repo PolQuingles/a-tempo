@@ -23,7 +23,8 @@ function exportJSON() {
 function printStatsReport() {
   const scope = currentScope();
   if (!scope) return;
-  const st = computeStats(scope, '');
+  const mode = ui.statsMode === 'all' ? 'all' : 'now';
+  const st = computeStats(scope, '', mode);
   const kpi = (v, l) => `<div class="pr-kpi"><b>${v}</b><span>${l}</span></div>`;
   const row = (name, c) => `<td>${name}</td><td class="n"><b>${pct(rate(c))}</b></td><td class="n">${c.P}</td><td class="n">${c.R}${c.min ? ` <small>(${c.min}′)</small>` : ''}</td><td class="n">${c.FJ}</td><td class="n">${c.FNJ}</td>`;
   const head = first => `<thead><tr><th>${first}</th><th>Assist.</th><th>Present</th><th>Retard</th><th>Just.</th><th>No just.</th></tr></thead>`;
@@ -32,10 +33,11 @@ function printStatsReport() {
   const counted = r => r.P + r.R + r.FJ + r.FNJ > 0;
   printDoc(`Informe d’assistència · ${scope.name}`, `
     ${scope.kind === 'range' ? `<p>Del ${esc(longDate(scope.from).toLowerCase())} al ${esc(longDate(scope.to).toLowerCase())}.</p>` : ''}
+    <p>${mode === 'all' ? `Sobre totes les sessions ${scope.kind === 'prod' ? 'de la producció' : 'de la temporada'}: les que falten compten com a no fetes.` : 'Fins avui: les sessions fetes i les absències ja avisades.'}</p>
     <div class="pr-kpis">${kpi(pct(rate(st.tot)), 'Assistència')}${kpi(st.counted.length, st.counted.length === 1 ? 'Sessió amb llista' : 'Sessions amb llista')}${kpi(st.tot.R, 'Retards')}${kpi(st.tot.FJ, 'Faltes justificades')}${kpi(st.tot.FNJ, 'Faltes no justificades')}</div>
     <h2>Per ${esc(V.sections)}</h2>
     <table class="pr-table">${head(capz(V.Section))}<tbody>${secs.map(x => `<tr>${row(esc(x.name), st.bySec[x.id])}</tr>`).join('')}</tbody></table>
-    ${rule.length ? `<h2>Per sota del ${minAttendance()}%</h2><table class="pr-table"><thead><tr><th>Nom</th><th>${capz(V.Section)}</th><th>Assist.</th><th>Situació</th></tr></thead><tbody>${rule.map(x => `<tr><td>${esc(x.m.name)}</td><td>${esc(SEC[x.m.section].name)}</td><td class="n">${pct(x.r.cur)}</td><td>${x.r.status === 'out' ? 'Ja no hi arriba' : 'En risc'}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${rule.length ? `<h2>Per sota del ${minAttendance()}%</h2><table class="pr-table"><thead><tr><th>Nom</th><th>${capz(V.Section)}</th><th>Assist.</th><th>Situació</th></tr></thead><tbody>${rule.map(x => `<tr><td>${esc(x.m.name)}</td><td>${esc(SEC[x.m.section].name)}</td><td class="n">${pct(x.r.cur)}</td><td>${x.r.status === 'out' ? 'Ja no hi arriba' : x.r.status === 'aud' ? 'Només amb audició' : 'En risc'}</td></tr>`).join('')}</tbody></table>` : ''}
     <h2>Sessions</h2>
     <table class="pr-table">${head('Sessió')}<tbody>${st.counted.map(({ s, c }) => `<tr>${row(`${ddmm(s.date)} · ${esc(s.type || 'Assaig')}`, c)}</tr>`).join('')}</tbody></table>
     <h2>Per persona</h2>
@@ -45,7 +47,7 @@ function exportCSV() {
   const scope = currentScope();
   if (!scope) return;
   const prod = { name: scope.name };
-  const st = computeStats(scope, '');
+  const st = computeStats(scope, '', ui.statsMode === 'all' ? 'all' : 'now');
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const head = ['Nom', V.Section, 'Assistència %', 'Assisteix', 'Retard', 'Minuts retard', 'Marxa abans', 'Minuts marxa abans', 'Falta no justificada', 'Falta justificada', 'No fa', ...st.sessions.map(s => `${s.date} ${s.type || ''}`)];
   const lines = [head.map(q).join(';')];
