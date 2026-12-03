@@ -112,13 +112,28 @@ def eff_mark(productions, s, m, mid, attendance, ctx=None):
     return None
 
 
-def minimum(config):
-    """El percentatge mínim de la configuració, com a fracció (per defecte, el 80%)."""
+def minimum_pct(config):
+    """El percentatge mínim de la configuració (per defecte, el 80%), com minAttendance."""
     try:
         v = float(config.get("minAttendance") or 0)
     except (TypeError, ValueError):
         v = 0
-    return min(100, max(1, v or 80)) / 100
+    return min(100, max(1, v or 80))
+
+
+def minimum(config):
+    """El percentatge mínim de la configuració, com a fracció."""
+    return minimum_pct(config) / 100
+
+
+def audition(config):
+    """El mínim per poder fer el concert amb una audició (com minAudition), com a fracció; None si no n'hi ha (no s'ha posat,
+    o no és per sota de la norma)."""
+    try:
+        v = float(config.get("minAudition") or 0)
+    except (TypeError, ValueError):
+        v = 0
+    return v / 100 if 0 < v < minimum_pct(config) else None
 
 
 def share(productions, s, pid):
@@ -166,8 +181,10 @@ def slots(productions, s):
     return [{"p": x["p"], "a": full * f[i], "b": full * f[i + 1]} for i, x in enumerate(live)]
 
 
-def rule_status(productions, sessions, attendance, pid, mid, m, today, min_frac, rule_skip):
-    """ok | risk (ara és a sota però encara hi pot arribar) | out (ja no hi pot arribar) | None (sense dades o no la fa)."""
+def rule_status(productions, sessions, attendance, pid, mid, m, today, min_frac, rule_skip, aud_frac=None):
+    """ok | risk (ara és a sota però encara hi pot arribar) | aud (ja no hi arriba, però sí al mínim de l'audició, aud_frac) |
+    out (ja no hi pot arribar) | None (sense dades o no la fa). Les absències ja avisades d'assajos que han de venir hi
+    compten com a faltes, no com a assajos que queden."""
     if mid in (productions[pid].get("excluded") or []):
         return None
     att = ab = remaining = 0
@@ -178,6 +195,10 @@ def rule_status(productions, sessions, attendance, pid, mid, m, today, min_frac,
         doc = attendance.get(f"{s['id']}_{m.get('section')}") or {}
         sl = next((x for x in (slots(productions, s) or []) if x["p"] == pid), None)
         marked = eff_mark(productions, s, m, mid, attendance, pid) if s["date"] <= today and doc.get("marks") else None
+        if not marked and s["date"] > today:
+            f = eff_mark(productions, s, m, mid, attendance, pid)
+            if f and f.get("s") in ("FJ", "FNJ"):
+                marked = f
         if not marked:
             if s["date"] >= today and not on_leave(m, s["date"]):
                 remaining += 1
@@ -205,4 +226,4 @@ def rule_status(productions, sessions, attendance, pid, mid, m, today, min_frac,
     done = att_m + ab_m
     cur, best = att_m / done, (att_m + rem_m) / (done + rem_m)
     return {"cur": cur, "best": best, "att": att, "ab": ab, "remaining": remaining,
-            "status": "out" if best < min_frac else "risk" if cur < min_frac else "ok"}
+            "status": ("aud" if aud_frac is not None and best >= aud_frac else "out") if best < min_frac else "risk" if cur < min_frac else "ok"}

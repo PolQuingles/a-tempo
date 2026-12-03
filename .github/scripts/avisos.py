@@ -935,11 +935,13 @@ class Group:
         if not any(self.leader_sections(d) for _, d in self.targets("risc")):
             return
         minimum = norma.minimum(self.config)
+        audition = norma.audition(self.config)
+        rank = {"ok": 0, "risk": 1, "aud": 2, "out": 3}
         attendance = self.attendance()
         today = TODAY.isoformat()
 
         def rule_status(pid, mid, m):
-            return norma.rule_status(self.productions, self.all, attendance, pid, mid, m, today, minimum, self.rule_skip)
+            return norma.rule_status(self.productions, self.all, attendance, pid, mid, m, today, minimum, self.rule_skip, audition)
 
         live = [pid for pid in self.productions if any(pid in (s.get("prods") or []) and s["date"] >= today for s in self.all.values())]
         for pid in live:
@@ -952,17 +954,26 @@ class Group:
                     continue
                 now_status[mid] = rs["status"]
                 before = (previous or {}).get(mid, "ok")
-                if previous is None or rs["status"] == "ok" or rs["status"] == before or before == "out":
+                # Només quan va a pitjor: d'«ok» a «en risc», d'«en risc» a «audició», d'«audició» a «fora».
+                if previous is None or rank[rs["status"]] <= rank.get(before, 0):
                     continue
-                pct = round(rs["cur"] * 100)
+                # Sense que l'arrodoniment el faci arribar al llindar que no assoleix (un 79,6% és «79%», com attPct).
+                below = lambda v, lim: min(round(v * 100), math.ceil(lim * 100 - 1e-9) - 1)
+                pct = below(rs["cur"], minimum)
+                best = below(rs["best"], audition if rs["status"] == "out" and audition is not None else minimum)
                 name = dades.full_name(m.get("name", ""))
                 sec_name = self.sec_names.get(m.get("section"), m.get("section") or "")
                 if rs["status"] == "risk":
                     n = max(0, math.ceil(minimum * (rs["att"] + rs["ab"] + rs["remaining"]) - rs["att"] - 1e-9))
                     which = f"tots els {n}" if n == rs["remaining"] else f"{n} dels {rs['remaining']}"
                     body = f"{name} ({sec_name}) ha baixat del {round(minimum * 100)}% a {prod.get('name', '')}: {pct}%. Ha de venir a {which} assajos que queden."
+                elif rs["status"] == "aud":
+                    body = (f"{name} ({sec_name}) ja no arriba al {round(minimum * 100)}% a {prod.get('name', '')}: com a màxim, {best}%. "
+                            f"Només hi podrà ser si passa una audició.")
+                elif audition is not None:
+                    body = f"{name} ({sec_name}) ja no arriba ni al {round(audition * 100)}% de l'audició a {prod.get('name', '')}: com a màxim, {best}%."
                 else:
-                    body = f"{name} ({sec_name}) ja no arriba al {round(minimum * 100)}% a {prod.get('name', '')}: com a màxim, {round(rs['best'] * 100)}%."
+                    body = f"{name} ({sec_name}) ja no arriba al {round(minimum * 100)}% a {prod.get('name', '')}: com a màxim, {best}%."
                 for did, d in self.targets("risc"):
                     if m.get("section") not in self.leader_sections(d):
                         continue

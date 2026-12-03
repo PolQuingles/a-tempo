@@ -363,11 +363,15 @@ function manageConfig() {
       <span class="u-d-flex u-ai-center u-gap-6"><input class="inp u-w-80 u-ta-center" id="cfg-choice-min" type="number" inputmode="numeric" min="0" max="100" value="${choiceMin()}" data-bind="cfg-choice-min"><b>%</b></span></div>
     <div class="setting"><div><div class="t">Qui fa cada producció</div><div class="s">Les respostes de tothom i qui queda per sota del mínim.</div></div><button class="btn btn-sm" data-act="choices-overview">Mira-ho</button></div>` : ''}
   </div>` : ''}
-  ${cfgHead('norma', `Norma i seguiment`, `${minAttendance()}% d’assistència · avís a les ${+S.config.alertFNJ || 3} faltes`)}
+  ${cfgHead('norma', `Norma i seguiment`, `${minAttendance()}% d’assistència${minAudition() ? ` · audició des del ${minAudition()}%` : ''} · avís a les ${+S.config.alertFNJ || 3} faltes`)}
   <div class="panel cfg-p"${cfgOpen('norma') ? '' : ' hidden'}>
     <div class="setting">
       <div><div class="t">Norma per fer ${esc(V.sh.el)}</div><div class="s">Assistència mínima als assajos d’una producció per poder-hi ${esc(V.play)}.</div></div>
       <span class="u-d-flex u-ai-center u-gap-6"><input class="inp u-w-80 u-ta-center" id="cfg-min" aria-label="Assistència mínima, en percentatge" type="number" inputmode="numeric" min="1" max="100" value="${minAttendance()}" data-bind="cfg-min"><b>%</b></span>
+    </div>
+    <div class="setting">
+      <div><div class="t">Audició</div><div class="s">Qui no arriba a la norma però sí a aquest percentatge pot ${esc(V.play)} si passa una audició. Ha de ser més baix que la norma. En blanc, sense audició.</div></div>
+      <span class="u-d-flex u-ai-center u-gap-6"><input class="inp u-w-80 u-ta-center" id="cfg-aud" aria-label="Assistència mínima per fer l’audició, en percentatge" type="number" inputmode="numeric" min="1" max="99" value="${+S.config.minAudition || ''}" data-bind="cfg-aud"><b>%</b></span>
     </div>
     <div class="setting">
       <div><div class="t">Avís de seguiment</div><div class="s">Assenyala qui acumula aquest nombre de faltes no justificades.</div></div>
