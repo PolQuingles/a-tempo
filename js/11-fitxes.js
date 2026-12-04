@@ -615,9 +615,9 @@ function sheetMember(mid, sec) {
 function sessionDetail(m, hist, pid) {
   if (!hist.length) return '';
   const why = mk => mk.why === 'leave' ? 'De baixa' : mk.why === 'prod' ? 'No fa la producció' : '';
-  const rows = [...hist].reverse().map(({ s, mk }) => {
+  const rows = [...hist].reverse().map(({ s, mk, ahead }) => {
     const mm = markMins(s, mk, pid);
-    const what = mk ? [mk.s === 'R' && +mk.min ? `Retard de ${minsText(+mk.min)}` : STATUS[mk.s].label, +mk.early ? `ha marxat ${minsText(+mk.early)} abans` : '', mk.auto ? why(mk) : ''].filter(Boolean).join(' · ') : 'Sense llista';
+    const what = mk ? [mk.s === 'R' && +mk.min ? `Retard de ${minsText(+mk.min)}` : STATUS[mk.s].label, +mk.early ? `ha marxat ${minsText(+mk.early)} abans` : '', mk.auto ? why(mk) : '', ahead ? 'avisada, encara no s’ha fet' : ''].filter(Boolean).join(' · ') : 'Sense llista';
     const note = mk?.note || (mk && mk.s !== 'P' ? absencesFor(s.id, m.id).find(a => a.reason)?.reason : '') || '';
     const shared = sessionProds(s).filter(id => S.productions.has(id)).length > 1;
     const sub = [s.type || 'Assaig', s.time ? timeRange(s) : '', shared ? (partsLine(s) || prodNames(s)) : ''].filter(Boolean).join(' · ');
@@ -646,7 +646,7 @@ function sheetMemberStats(mid, pid) {
     body: `<div class="eyebrow u-mb-10">${SEC[m.section].name} · ${esc(scope.name)}</div>
       ${rs ? `<div class="notice rs-note rs-${rs.status}">
         <b>${rs.status === 'ok' ? `Compleix la norma del ${minAttendance()}%` : rs.status === 'risk' ? 'En risc de no poder fer el concert' : rs.status === 'aud' ? 'Només pot fer el concert si passa una audició' : 'No pot fer el concert'}</b>
-        <span>Assistència als assajos: ${attPct(rs.cur)} (${rs.att} de ${rs.att + rs.abs})${rs.remaining ? ` · queden ${rs.remaining} assajos, màxim possible ${attPct(rs.best)}` : ''}.</span></div>` : ''}
+        <span>Assistència als assajos: ${attPct(rs.cur)} (${rsCount(rs)})${rs.remaining ? ` · queden ${rs.remaining} assajos, màxim possible ${attPct(rs.best)}` : ''}.</span></div>` : ''}
       ${leaveText(m) ? `<p class="muted u-m-0-0-10 u-fs-t-13">${leaveText(m)}</p>` : ''}
       <div class="kpis u-gtc-repeat-2-1fr">
         <div class="kpi"><div class="kpi-v${counted ? ` band b-${attBand(rate(r))}` : ''}">${counted ? attPctBig(rate(r)) : '—'}</div><div class="kpi-l">Fins ara</div></div>
