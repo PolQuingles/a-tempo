@@ -292,7 +292,7 @@ function concertRows(pid) {
     let base, note;
     if (lv) { base = 'baixa'; note = leaveText(m) || 'De baixa'; }
     else if (!rs) { base = 'sense'; note = 'Encara no hi ha cap llista passada'; }
-    else if (rs.cur >= min) { base = 'apte'; note = `${attPct(rs.cur)} · ${rs.att} de ${rs.att + rs.abs} assajos`; }
+    else if (rs.cur >= min) { base = 'apte'; note = `${attPct(rs.cur)} · ${rsCount(rs)}`; }
     else if (rs.status === 'risk') { base = 'pendent'; note = `${attPct(rs.cur)} · ${riskLine(rs)}`; }
     else if (rs.status === 'aud') { base = 'aud'; note = `${attPct(rs.cur)} · ${riskLine(rs)}`; }
     else { base = 'no'; note = `${attPct(rs.cur)} · ${riskLine(rs)}`; }

@@ -420,6 +420,8 @@ prova('les absències ja avisades d’assajos que han de venir: compten a la vis
     s4_T: { sessionId: 's4', section: 'T', marks: { a: { s: 'FJ', note: 'Avisat: examen' }, c: { s: 'P' } } } } });
   const r = ruleStatus('p', S.members.get('a'));
   igual([r.att, r.abs, r.remaining, r.status], [2, 2, 1, 'out'], 'l’avís és una falta, no un assaig que queda');
+  igual(r.ahead, 1, 'una de les faltes és d’un assaig que encara no s’ha fet');
+  igual(rsCount(r), '2 de 3 assajos fets i 1 absència avisada', 'l’avís no passa per un assaig fet');
   prop(r.cur, 2 / 4); prop(r.best, 3 / 5);
   igual(ruleStatus('p', S.members.get('c')).remaining, 2, 'una marca del futur que no és una falta no compta');
   const row = (mode, id) => computeStats({ kind: 'prod', id: 'p' }, '', mode).rows.find(x => x.m.id === id);

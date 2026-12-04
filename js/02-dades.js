@@ -788,15 +788,15 @@ const attPctHtml = (v, cls = '') => v == null ? '—' : `<span class="band b-${a
  *  minAudition) | out (ja no hi pot arribar) | null (sense dades o no la fa).
  *  Es compta en minuts, com les estadístiques: att/abs/remaining són assajos, i attM/absM/remM, els minuts (d'una sessió
  *  compartida, només la part d'aquesta producció: vegeu partMins). Les absències ja avisades d'assajos que han de venir hi
- *  compten com a faltes, no com a assajos que queden. */
+ *  compten com a faltes, no com a assajos que queden; ahead diu quantes n'hi ha (no són assajos fets: vegeu rsCount). */
 function ruleStatus(prodId, member) {
   if (!prodId || isExcluded(prodId, member.id)) return null;
   const min = minAttendance() / 100;
-  let att = 0, abs = 0, remaining = 0, attM = 0, absM = 0, remM = 0;
+  let att = 0, abs = 0, ahead = 0, remaining = 0, attM = 0, absM = 0, remM = 0;
   for (const s of allSessions(prodId)) {
     if (RULE_SKIP.has(s.type) || !convoked(s, member.section)) continue;
     let marked = s.date <= TODAY && hasData(s, member.section) ? effMark(s, member, prodId) : null;
-    if (!marked && s.date > TODAY) { const f = effMark(s, member, prodId); if (f && (f.s === 'FJ' || f.s === 'FNJ')) marked = f; }
+    if (!marked && s.date > TODAY) { const f = effMark(s, member, prodId); if (f && (f.s === 'FJ' || f.s === 'FNJ')) { marked = f; ahead++; } }
     if (!marked) { if (s.date >= TODAY && !onLeave(member, s.date)) { remaining++; remM += partMins(s, prodId); } continue; }
     const mm = markMins(s, marked, prodId);
     if (!mm) continue;
@@ -807,7 +807,14 @@ function ruleStatus(prodId, member) {
   const done = attM + absM;
   const cur = attM / done, best = (attM + remM) / (done + remM);
   const aud = minAudition() / 100 || null;
-  return { cur, best, att, abs, remaining, attM, absM, remM, status: best < min ? (aud != null && best >= aud ? 'aud' : 'out') : cur < min ? 'risk' : 'ok' };
+  return { cur, best, att, abs, ahead, remaining, attM, absM, remM, status: best < min ? (aud != null && best >= aud ? 'aud' : 'out') : cur < min ? 'risk' : 'ok' };
+}
+
+/** «9 de 10 assajos fets i 1 absència avisada»: d'on surt el percentatge de ruleStatus, sense fer passar les absències avisades
+ *  d'assajos que encara han de venir per assajos fets. */
+function rsCount(rs) {
+  const done = rs.att + rs.abs - (rs.ahead || 0);
+  return `${rs.att} de ${done} ${done === 1 ? 'assaig fet' : 'assajos fets'}${rs.ahead ? ` i ${rs.ahead === 1 ? '1 absència avisada' : `${rs.ahead} absències avisades`}` : ''}`;
 }
 
 /* ---------- Absence notices ---------- */
