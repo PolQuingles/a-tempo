@@ -231,8 +231,8 @@ function bandesNomPreview(pid, st, fin, nomN) {
 }
 
 /* ---------- Les imatges per a Instagram ---------- */
-// Una targeta per categoria, per penjar-la quan se'n revelen els finalistes: el pastís de com s'han repartit tots els vots de la
-// categoria (sense dir de qui és cada tros) i els noms dels finalistes per ordre alfabètic. 1080 × 1350 (el format vertical d'Instagram), amb l'estètica de
+// Una targeta per categoria, per penjar-la quan se'n revelen els finalistes: el nom de la banda a dalt, el pastís ben gros de com
+// s'han repartit tots els vots de la categoria (sense dir de qui és cada tros) i, a baix de tot, els noms dels finalistes per ordre alfabètic. 1080 × 1350 (el format vertical d'Instagram), amb l'estètica de
 // la gala: la nit, el lila i el daurat. Es dibuixa en un canvas, amb les lletres de l'app.
 const INSTA_W = 1080, INSTA_H = 1350;
 // Els colors dels trossos sobre el fons de la nit: els mateixos que el mode fosc (vegeu pieColors i --pie1…--pie7, --pie-g0/1).
@@ -269,8 +269,8 @@ function canvasSpaced(ctx, text, cx, y, track) {
 }
 /** La targeta d'una categoria, com a PNG (Blob). */
 async function instaCard(p, c, keys, votes) {
-  const F = { k: '700 24px "Hanken Grotesk"', fin: 'italic 500 46px "Bodoni Moda"', d: '400 30px "Hanken Grotesk"', n: '600 40px "Hanken Grotesk"', q: 'italic 500 36px "Bodoni Moda"', s: '500 26px "Hanken Grotesk"' };
-  if (document.fonts) await Promise.all([...Object.values(F), '600 100px "Bodoni Moda"'].map(f => document.fonts.load(f).catch(() => {})));
+  const F = { n: '600 42px "Hanken Grotesk"' };
+  if (document.fonts) await Promise.all([...Object.values(F), '600 72px "Bodoni Moda"', '600 48px "Hanken Grotesk"'].map(f => document.fonts.load(f).catch(() => {})));
   const cv = document.createElement('canvas');
   cv.width = INSTA_W; cv.height = INSTA_H;
   const x = cv.getContext('2d'), W = INSTA_W, H = INSTA_H, cx = W / 2;
@@ -284,37 +284,25 @@ async function instaCard(p, c, keys, votes) {
   const m = 40, r = 34;
   x.beginPath(); x.roundRect ? x.roundRect(m, m, W - 2 * m, H - 2 * m, r) : x.rect(m, m, W - 2 * m, H - 2 * m);
   x.lineWidth = 2; x.strokeStyle = 'rgba(242,213,138,.38)'; x.stroke();
-  // A dalt: de quina Nit és, «Finalistes» i la categoria.
-  const year = (p.galaAt || p.closesAt || TODAY).slice(0, 4);
-  x.font = F.k; x.fillStyle = '#C9A7E6';
-  canvasSpaced(x, `${galaName(p)} ${year}`.toUpperCase(), cx, 132, 4.3);
-  x.font = F.fin; x.fillStyle = '#F2D58A'; x.fillText('Finalistes', cx, 204);
+  // A dalt, la categoria (sense descripció: la imatge és el pastís i els noms).
   const name = String(c.name || '').replace(/^["“”«»']+|["“”«»']+$/g, '');
-  let size = 100, tl;
-  for (; size >= 64; size -= 6) { x.font = `600 ${size}px "Bodoni Moda"`; tl = canvasLines(x, name.split(/\s+/), 880); if (tl.length <= 2) break; }
+  let size = 72, tl;
+  for (; size >= 48; size -= 4) { x.font = `600 ${size}px "Bodoni Moda"`; tl = canvasLines(x, name.split(/\s+/), 860); if (tl.length <= 2) break; }
   x.fillStyle = '#F6EEFB';
-  let y = 204 + 26 + size * .92;
+  let y = 104 + size * .92;
   for (const l of tl.slice(0, 3)) { x.fillText(l.join(' '), cx, y); y += size * 1.04; }
   y -= size * 1.04;
   // La línia daurada sota el títol.
-  const hy = y + 40, hl = x.createLinearGradient(cx - 90, 0, cx + 90, 0);
+  const hy = y + 34, hl = x.createLinearGradient(cx - 90, 0, cx + 90, 0);
   hl.addColorStop(0, 'rgba(242,213,138,0)'); hl.addColorStop(.5, '#F2D58A'); hl.addColorStop(1, 'rgba(242,213,138,0)');
   x.fillStyle = hl; x.fillRect(cx - 90, hy, 180, 2);
-  y = hy + 22;
-  if (c.desc) {
-    x.font = F.d; x.fillStyle = '#D9CCE4';
-    const dl = canvasLines(x, String(c.desc).split(/\s+/), 820);
-    for (const l of dl.slice(0, 3)) { y += 42; x.fillText(l.join(' ') + (l === dl[2] && dl.length > 3 ? '…' : ''), cx, y); }
-  }
-  // A baix: qui s'endurà la banda i quan es sabrà.
-  const foot1 = H - 132, foot2 = H - 88;
-  // Els noms, per ordre alfabètic, separats per punts daurats.
+  // A baix de tot, els noms, per ordre alfabètic, separats per punts daurats.
   x.font = F.n;
   const names = keys.map(keyName), greedy = canvasLines(x, names, 900, '   ·   ');
   // Les mateixes línies, però repartint els noms a parts iguals (2 i 2, no 3 i 1), si hi caben.
   const per = Math.ceil(names.length / greedy.length), even = Array.from({ length: greedy.length }, (_, i) => names.slice(i * per, (i + 1) * per)).filter(l => l.length);
   const nl = even.length === greedy.length && even.every(l => x.measureText(l.join('   ·   ')).width <= 900) ? even : greedy;
-  const nlh = 58, namesTop = foot1 - 96 - nl.length * nlh;
+  const nlh = 60, namesTop = H - 104 - nlh * (nl.length - 1 + .8);
   nl.forEach((l, i) => {
     const yy = namesTop + nlh * (i + .8), full = l.join('   ·   '), w = x.measureText(full).width;
     let xx = cx - w / 2;
@@ -325,8 +313,8 @@ async function instaCard(p, c, keys, votes) {
     });
     x.textAlign = 'center';
   });
-  // El pastís, a l'espai que queda entre la descripció i els noms.
-  const top = y + 56, bottom = namesTop - 44, R = Math.max(130, Math.min(250, (bottom - top) / 2 - 18)), py = (top + bottom) / 2;
+  // El pastís, ben gros, a tot l'espai que queda entre el títol i els noms.
+  const top = hy + 40, bottom = namesTop - 36, R = Math.max(150, Math.min(W / 2 - m - 44, (bottom - top) / 2 - 20)), py = (top + bottom) / 2;
   const total = votes.reduce((a, b) => a + b, 0), fills = nightColors(votes.length);
   x.beginPath(); x.arc(cx, py, R + 18, 0, 2 * Math.PI); x.lineWidth = 2; x.strokeStyle = 'rgba(242,213,138,.32)'; x.stroke();
   if (total) {
@@ -346,9 +334,6 @@ async function instaCard(p, c, keys, votes) {
     for (const k of marks) { x.fillStyle = k.dk ? 'rgba(28,16,36,.72)' : 'rgba(255,255,255,.9)'; x.fillText(k.t, cx + R * .68 * Math.cos(k.m), py + R * .68 * Math.sin(k.m)); }
     x.textBaseline = 'alphabetic';
   }
-  x.font = F.q; x.fillStyle = '#F2D58A'; x.fillText('Qui s’endurà la banda?', cx, foot1);
-  x.font = F.s; x.fillStyle = '#A898B8';
-  x.fillText(p.galaAt ? `Ho sabrem el ${fmtD(p.galaAt, { day: 'numeric', month: 'long' })}${p.galaPlace ? `, ${p.galaPlace}` : ''}` : 'Ho sabrem a la Nit', cx, foot2);
   return new Promise(res => cv.toBlob(res, 'image/png'));
 }
 const canShareFiles = () => { try { return !!navigator.canShare?.({ files: [new File([''], 'a.png', { type: 'image/png' })] }); } catch { return false; } };
