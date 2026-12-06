@@ -30,13 +30,13 @@ function parseProgram(text) {
 const programText = p => (p.program || []).map(x => `${x.t ? `${x.t} ` : ''}${x.what}`).join('\n');
 /** El nom d'una categoria per posar-lo entre «»: sense les cometes que ja porti («"Soprano"» → «Soprano»). */
 const catQ = c => `«${String(c?.name || '').replace(/^["“”«»']+|["“”«»']+$/g, '')}»`;
-/** Els finalistes d'una categoria (d'un recompte ordenat): els k més votats i, si n'hi ha d'empatats a l'últim lloc, també
- *  (fins a tres més); si l'empat és més gran, només els que tenen més vots que l'últim lloc. */
+/** Els finalistes d'una categoria (d'un recompte ordenat): els k més votats. Si n'hi ha d'empatats a l'últim lloc i passarien de k,
+ *  només els que tenen més vots que l'últim lloc (amb un empat al cinquè, els quatre primers), perquè la llista no s'allargui. */
 function bandesFinalists(rows, k = BANDES_FINAL) {
   rows = rows.filter(r => r.n >= BANDES_MIN);
   if (rows.length <= k) return rows.map(r => r.key);
   const cut = rows[k - 1].n, withTies = rows.filter(r => r.n >= cut);
-  return (withTies.length <= k + 3 ? withTies : rows.filter(r => r.n > cut)).map(r => r.key);
+  return (withTies.length <= k ? withTies : rows.filter(r => r.n > cut)).map(r => r.key);
 }
 const byKeyName = (a, b) => keyName(a).localeCompare(keyName(b), 'ca');
 /** El dia que es revelen els finalistes de cada categoria (en l'ordre de les categories). */

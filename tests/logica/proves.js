@@ -764,7 +764,8 @@ prova('addDays: per dies del calendari, també quan canvia l’hora', () => {
 prova('La Nit de les Bandes: els finalistes, el dia que es revelen i en quin moment és', () => {
   const rows = ns => ns.map((n, i) => ({ key: `p${i}`, n }));
   igual(bandesFinalists(rows([9, 7, 5, 4, 3, 2, 1])), ['p0', 'p1', 'p2', 'p3', 'p4'], 'els cinc més votats');
-  igual(bandesFinalists(rows([9, 7, 5, 4, 3, 3, 3, 1])), ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6'], 'amb els empatats al cinquè lloc');
+  igual(bandesFinalists(rows([9, 7, 5, 4, 3, 3, 3, 1])), ['p0', 'p1', 'p2', 'p3'], 'empatats al cinquè lloc: només els quatre primers');
+  igual(bandesFinalists(rows([8, 8, 7, 6, 6, 6, 5])), ['p0', 'p1', 'p2'], 'empatats del quart al sisè: només els de davant');
   igual(bandesFinalists(rows([5, 4, 1, 1, 1, 1, 1, 1, 1, 1])), ['p0', 'p1'], 'un empat massa gran: només els de davant');
   igual(bandesFinalists(rows([3, 2])), ['p0', 'p1'], 'menys gent votada que finalistes');
   igual(bandesFinalists(rows([4, 3, 2, 1, 1, 1])), ['p0', 'p1', 'p2'], 'qui té un sol vot no pot ser finalista');
