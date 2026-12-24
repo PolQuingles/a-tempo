@@ -14,7 +14,7 @@ function bandesHighlights(t) {
   if (wl.length) out.push(['Més bandes', names(wl), `${w} bandes${wl.length === 1 ? `: ${t.cats.filter(c => wl[0].wins.includes(c.cat.id)).map(c => c.cat.name).join(', ')}` : ' cadascú'}`]);
   const [nm, nl] = top(x => x.nominations, 2);
   if (nl.length) out.push(['Més nominacions', names(nl), `ha${nl.length === 1 ? '' : 'n'} rebut vots a ${nm} categories`]);
-  const decided = t.cats.filter(c => c.rows.length > (c.cat.win || 1) && !c.open);
+  const decided = t.cats.filter(c => c.rows.length > (c.cat.win || 1) && !c.open && !c.byHand);
   const tight = decided.map(c => ({ c, gap: c.rows[(c.cat.win || 1) - 1].n - c.rows[c.cat.win || 1].n })).sort((a, b) => a.gap - b.gap)[0];
   if (tight) out.push(['La més ajustada', tight.c.cat.name, tight.gap ? `${tight.gap === 1 ? 'un vot' : `${tight.gap} vots`} de diferència (${tight.c.rows[(tight.c.cat.win || 1) - 1].n} a ${tight.c.rows[tight.c.cat.win || 1].n})` : 'empat desfet per l’equip']);
   const cons = t.cats.filter(c => c.ballots >= 3 && c.rows.length).map(c => ({ c, share: c.rows[0].n / c.ballots })).sort((a, b) => b.share - a.share)[0];
@@ -63,6 +63,7 @@ function bandesCatHtml(x, p) {
       <div class="pickers">${x.tied.map(k => `<button type="button" class="pick" data-tie="${esc(c.id)}" data-k="${esc(k)}" aria-pressed="${x.decided && wins.has(k)}">${esc(keyName(k))}</button>`).join('')}</div></div>` : '';
   return `<section class="bd-cr" id="bd-c-${esc(c.id)}"><div class="bd-cr-h"><h3>${esc(c.name)}</h3><span class="m">${esc(catKind(c))} · ${w === 1 ? '1 banda' : `${w} bandes`} · ${x.ballots} ${x.ballots === 1 ? 'papereta' : 'paperetes'}${x.blank ? ` · ${x.blank} en blanc` : ''}</span></div>
     ${tie}
+    ${x.byHand ? `<p class="m u-m-0">La banda l’ha donada l’equip a ${esc(x.winners.map(keyName).join(' i '))}. ${esc(bandesAutoText(x))}</p>` : ''}
     ${rows.length ? `${bandesDonut(x)}<p class="bd-fin"><b>${p.nominees ? 'Finalistes' : 'Finalistes, si es publiquessin ara'}:</b> ${esc(fin.map(keyName).join(', '))}</p>
       ${rows.length > 5 ? `<details class="np-group"><summary><span>Tots els vots (${rows.length})</span>${ICON.chev}</summary><ol class="bd-rank">${rows.map(row).join('')}</ol></details>` : ''}` : '<p class="m u-m-0">Encara no hi ha cap vot.</p>'}</section>`;
 }
@@ -74,6 +75,61 @@ function bandesTopPeople(t) {
   return `<div class="eyebrow u-m-16-0-6">Qui ha rebut més vots</div>
     <div class="bd-top">${top.map(x => `<div class="bar-row"><span class="lbl"><span>${esc(bdName(x.id))}</span></span><span class="bd-bar"><span style="width:${x.votes / max * 100}%"></span></span><span class="val">${x.votes}</span></div>`).join('')}</div>
     <p class="m bd-note">Sumant totes les categories; les de parella compten per a totes dues persones.</p>`;
+}
+/** Qui guanyaria pels vots, quan l'equip n'ha triat un altre. */
+function bandesAutoText(x) {
+  const a = x.auto, l = a.winners.map(keyName).join(' i ');
+  return a.open ? `Pels vots hi havia un empat: ${a.tied.map(keyName).join(', ')}.` : `Pels vots seria per a ${l}.`;
+}
+/** Qui s'emporta cada banda, d'un cop d'ull, i el botó per canviar-ho. */
+function bandesWinnersList(t) {
+  const cats = t.cats.filter(x => x.rows.length);
+  if (!cats.length) return '';
+  return `<div class="eyebrow u-m-16-0-6">Qui s’emporta cada banda</div>
+    <p class="m u-m-0">Per defecte, qui té més vots. Si algú no ve a la Nit o ja la va guanyar un altre any, tria tu qui se l’emporta.</p>
+    <ul class="mini-list u-maxh-none bd-wl">${cats.map(x => `<li><span><small>${esc(x.cat.name)}</small><b>${x.winners.map(k => esc(keyName(k))).join('<br>')}${x.open ? `${x.winners.length ? '<br>' : ''}<i>Empat: ${esc(x.tied.map(keyName).join(', '))}</i>` : ''}</b>${x.byHand ? '<span class="bd-band">Triat per l’equip</span>' : ''}</span>
+      <button type="button" class="btn btn-sm" data-choose="${esc(x.cat.id)}" aria-label="Canvia qui s’emporta ${esc(catQ(x.cat))}">${x.open ? 'Tria' : 'Canvia'}</button></li>`).join('')}</ul>`;
+}
+/** L'equip tria qui s'emporta una banda (choice). Si tria els mateixos que diuen els vots, no se'n desa res. back: on es torna. */
+function sheetBandesChoose(pid, cid, back) {
+  const p = S.polls.get(pid), x = p && bandesTally(p, bandesVotes(p), bandesPeople(p)).cats.find(c => c.cat.id === cid);
+  if (!x) return;
+  const w = x.cat.win || 1, auto = x.auto || x, fin = new Set(p.nominees?.[cid] || []), ex = fin.size > 0;
+  const same = l => !auto.open && l.length === auto.winners.length && l.every(k => auto.winners.includes(k));
+  // Els finalistes i qui té prou vots; si no n'hi ha cap, tothom qui en té algun.
+  const main = x.rows.filter(r => r.n >= BANDES_MIN || fin.has(r.key) || x.winners.includes(r.key)), list = main.length ? main : x.rows;
+  openSheet({
+    title: `Qui s’emporta ${catQ(x.cat)}?`,
+    body: `<p class="u-mt-0 m">${w === 1 ? 'Tria una persona.' : `Aquesta categoria té ${w} bandes: tria’n fins a ${w}.`}${x.cat.pair ? ' Cada opció és una parella.' : ''} Els vots només els veu l’equip.</p>
+      <div class="bulk-list bd-ch">${list.map(r => `<label class="cs-row"><input type="${w === 1 ? 'radio' : 'checkbox'}" name="bd-ch" value="${esc(r.key)}" ${x.winners.includes(r.key) ? 'checked' : ''}><span>${esc(keyName(r.key))}${auto.winners.includes(r.key) ? '<span class="bd-band">Més votat</span>' : !ex || fin.has(r.key) ? '' : ' <small class="m">no és finalista</small>'}</span><span class="m mono">${nPl(r.n, 'vot', 'vots')}</span></label>`).join('')}</div>
+      ${p.results ? '<p class="m">El palmarès ja és publicat: si ho canvies, tothom veurà el nom nou.</p>' : ''}`,
+    foot: `${x.byHand ? '<button class="btn" id="bc-auto">Torna als vots</button>' : ''}<span class="spacer"></span><button class="btn" id="bc-no">Cancel·la</button><button class="btn btn-primary" id="bc-ok">Desa</button>`,
+    onMount: el => {
+      const picked = () => $$('input[name="bd-ch"]:checked', el).map(i => i.value);
+      const save = l => {
+        const rec = clone(S.polls.get(pid)), choice = { ...(rec.choice || {}) };
+        if (!l || same(l)) delete choice[cid]; else choice[cid] = l;
+        rec.choice = choice;
+        // Amb el palmarès publicat, també s'hi canvia el nom.
+        if (rec.results) {
+          const win = l || auto.winners;
+          rec.results = { ...rec.results, [cid]: x.rows.filter(r => win.includes(r.key)).map(r => r.key) };
+          rec.choiceAt = new Date().toISOString();
+        }
+        S.polls.set(pid, rec); persist('polls', pid, rec, 10);
+        toast('Guanyador desat'); render(); back();
+      };
+      el.querySelectorAll('input[name="bd-ch"]').forEach(i => i.addEventListener('change', () => {
+        if (picked().length > w) { i.checked = false; toast(`Aquesta categoria té ${w} bandes: desmarca primer algú`); }
+      }));
+      el.querySelector('#bc-no').onclick = () => back();
+      el.querySelector('#bc-auto')?.addEventListener('click', () => {
+        if (p.results && auto.open) { toast('Pels vots hi ha un empat: tria qui se l’emporta'); return; }
+        save(null);
+      });
+      el.querySelector('#bc-ok').onclick = () => { const l = picked(); if (!l.length) { toast('Tria almenys una opció'); return; } save(l); };
+    },
+  });
 }
 function sheetBandesResults(pid) {
   const p = S.polls.get(pid);
@@ -113,6 +169,7 @@ function sheetBandesResults(pid) {
         <div><b class="mono">${t.filled.toFixed(1).replace('.', ',')}</b><span>categories per papereta</span></div>
       </div>
       ${status}
+      ${bandesWinnersList(t)}
       <div class="eyebrow u-m-16-0-6">Participació per ${esc(V.section)}</div>
       <div class="bd-secs-l">${t.bySec.map(x => `<div class="bar-row"><span class="lbl"><em>${esc(SEC[x.sec]?.short || x.sec)}</em><span>${esc(SEC[x.sec]?.name || x.sec)}</span></span><span class="bd-bar"><span style="width:${x.n / x.total * 100}%"></span></span><span class="val">${x.n}/${x.total}</span></div>`).join('')}</div>
       ${bandesDays(t.days)}
@@ -127,6 +184,10 @@ function sheetBandesResults(pid) {
       ${p.results ? '<button class="btn" id="br-unpub">Amaga el palmarès</button>' : `<button class="btn${p.nominees || !pollClosed(p) ? ' btn-primary' : ''}" id="br-pub">Publica el palmarès</button>`}`,
     onMount: el => {
       el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => el.querySelector(`#${b.dataset.go}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+      el.querySelectorAll('[data-choose]').forEach(b => b.onclick = () => {
+        const top = el.querySelector('.sheet-b').scrollTop;
+        sheetBandesChoose(pid, b.dataset.choose, () => { sheetBandesResults(pid); const b2 = $('#sheet-root .sheet-b'); if (b2) b2.scrollTop = top; });
+      });
       el.querySelectorAll('[data-tie]').forEach(b => b.onclick = () => {
         const x = t.cats.find(c => c.cat.id === b.dataset.tie), need = x.open || (x.decided ? x.winners.filter(k => x.tied.includes(k)).length : 0);
         const cur = (p.ties?.[x.cat.id] || []).filter(k => x.tied.includes(k));
@@ -151,7 +212,8 @@ function sheetBandesResults(pid) {
       el.querySelector('#br-nom')?.addEventListener('click', () => bandesNominate(pid));
       el.querySelector('#br-pub')?.addEventListener('click', async () => {
         if (open.length) { toast(`Primer cal desfer ${open.length === 1 ? 'l’empat' : 'els empats'}: ${open.map(x => x.cat.name).join(', ')}`); return; }
-        const ok = await confirmSheet('Publicar el palmarès?', `Tothom veurà a ${esc(galaName(p))} qui s’ha endut cada banda (sense els vots).${pollClosed(p) ? '' : ' La votació es tanca: ja no s’hi podrà votar.'}${p.galaAt && TODAY < p.galaAt ? ` <b>Encara no és la Nit</b> (${ddmm(p.galaAt)}).` : ''}`, 'Publica’l', false);
+        const own = t.cats.filter(x => x.byHand);
+        const ok = await confirmSheet('Publicar el palmarès?', `${own.length ? `<b>Triats per l’equip:</b> ${own.map(x => `${esc(catQ(x.cat))}, ${esc(x.winners.map(keyName).join(' i '))}`).join('; ')}.<br><br>` : ''}Tothom veurà a ${esc(galaName(p))} qui s’ha endut cada banda (sense els vots).${pollClosed(p) ? '' : ' La votació es tanca: ja no s’hi podrà votar.'}${p.galaAt && TODAY < p.galaAt ? ` <b>Encara no és la Nit</b> (${ddmm(p.galaAt)}).` : ''}`, 'Publica’l', false);
         if (!ok) { sheetBandesResults(pid); return; }
         const now = new Date().toISOString();
         const rec = { ...clone(S.polls.get(pid)), closed: true, results: Object.fromEntries(t.cats.filter(x => x.winners.length).map(x => [x.cat.id, x.winners])), resultsAt: now };

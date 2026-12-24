@@ -1113,6 +1113,12 @@ button.mday:hover{background:var(--surface-2)}
 .bd-rank li.win .bd-bar span{background:var(--p)}
 .bd-rank li.tie .bd-bar span{background:var(--fj)}
 .bd-band{display:inline-block;margin-left:8px;padding:0 6px;border-radius:var(--r-sm);background:var(--p-soft);color:var(--p-text);font-size:var(--t-12);font-weight:700;letter-spacing:.04em;vertical-align:1px}
+.bd-wl{margin-top:8px}
+.bd-wl li>span{display:grid;gap:2px;justify-items:start;min-width:0;overflow-wrap:anywhere}
+.bd-wl small{color:var(--muted);font-size:var(--t-12)}
+.bd-wl b{font-size:var(--t-15);font-weight:600}
+.bd-wl .bd-band{margin-left:0}
+.bd-wl .btn{flex:none}
 .bd-tie{display:grid;gap:8px;padding:10px 12px;border-radius:var(--r-md);background:var(--fj-soft)}
 .bd-tie p{margin:0;font-size:var(--t-13);color:var(--fj-text)}
 /* La gala es fa en una pantalla gran, a la festa: sempre fosca, amb la banda creuant la pantalla. */

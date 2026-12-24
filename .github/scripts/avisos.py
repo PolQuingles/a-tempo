@@ -494,7 +494,8 @@ class Group:
             if p.get("ballotsGone") or not bandes.phase_closed(p, TODAY):
                 continue
             old = r.get(f"{self.base}/tally/{pid}") or {}
-            res, due = p.get("resultsAt") or "", bandes.gone_due(p, TODAY)
+            # choiceAt: l'equip ha canviat algun guanyador amb el palmarès ja publicat.
+            res, due = max(p.get("resultsAt") or "", (p.get("choiceAt") or "") if p.get("results") else ""), bandes.gone_due(p, TODAY)
             fresh = bool(old.get("sig")) and old.get("res") == res
             ops, votes = [], None
             if not (fresh and (due or old.get("day") == today)):

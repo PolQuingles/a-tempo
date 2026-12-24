@@ -753,6 +753,12 @@ prova('bandesTally: el recompte, els vots que no valen, l’empat i el desempat'
   igual([t.cats[0].winners, t.cats[0].open, !!t.cats[0].decided], [['c', 'b'], 0, true], 'el desempat de l’equip');
   t = bandesTally({ ...p, ties: { k1: ['a', 'b'] } }, votes, people);
   igual(t.cats[0].open, 1, 'un desempat que no tria just les que falten no val');
+  t = bandesTally({ ...p, choice: { k1: ['d', 'b'], k2: ['a'], k3: ['x'] } }, votes, people);
+  igual([t.cats[0].winners, t.cats[0].open, !!t.cats[0].byHand, t.cats[0].auto.open], [['b', 'd'], 0, true, 1], 'l’equip tria qui se l’emporta: passa davant dels vots i de l’empat');
+  igual([t.cats[1].winners, t.cats[1].auto.winners], [['a'], ['b']], 'la segona més votada, i qui guanyaria pels vots');
+  igual([t.cats[2].winners, !!t.cats[2].byHand], [['c+d'], false], 'algú sense vots no val: manen els vots');
+  igual(t.people.find(x => x.id === 'a').wins, ['k2'], 'les bandes de cadascú compten qui se l’emporta');
+  igual(bandesTally({ ...p, choice: { k2: ['a', 'b'] } }, votes, people).cats[1].winners, ['b'], 'més noms que bandes no val');
   igual(bandesBallot(p, { k1: ['b', 'c', 'd'], k2: ['c'], k3: ['a'] }, 'a'), { k1: ['b', 'c'] }, 'el que s’envia d’una papereta');
   igual(bandesWinners({ win: 2 }, [{ key: 'x', n: 3 }], null).winners, ['x'], 'menys gent votada que bandes');
 });

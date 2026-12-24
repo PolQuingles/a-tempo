@@ -295,7 +295,7 @@ function bandesTeamBlock(p) {
     ['draft', 'prop'].includes(ph) && b('bandes-publish', 'Obre la votació', true),
     ph === 'closed' && b('bandes-nominate', 'Publica els finalistes', true),
     p.nominees && b('bandes-insta', 'Imatges per a Instagram'),
-    !['draft', 'prop'].includes(ph) && b('bandes-results', 'Resultats'),
+    !['draft', 'prop'].includes(ph) && b('bandes-results', 'Resultats i guanyadors'),
     !['draft', 'prop'].includes(ph) && b('bandes-gala', 'Gala'),
     ph === 'vote' && b('poll-results', 'Qui ha votat'),
     ph === 'vote' && b('poll-remind', 'Recorda-ho'),
@@ -461,9 +461,11 @@ function bandesMuteBlock(p) {
   const res = p.results || {};
   const item = c => {
     const x = { ...d.cats[c.id], n: bandesElig(d.cats[c.id].n) }, total = x.n.reduce((a, b) => a + b, 0), who = c.pair ? ['parella', 'parelles'] : ['persona', 'persones'];
-    const win = res[c.id]?.length && d.win?.[c.id]?.length === res[c.id].length ? res[c.id].map((k, i) => ({ k, v: d.win[c.id][i] })) : null;
-    const line = win ? win.map(w => `<b>${esc(keyName(w.k))}</b>, amb el ${pct(w.v / total)}`).join(' · ') : x.n.length === 1 ? `Tots els vots, per a la mateixa ${who[0]}` : `El més votat en té el ${pct(x.n[0] / total)}`;
-    const label = `${c.name}: ${total} ${total === 1 ? 'vot' : 'vots'} entre ${x.n.length} ${who[x.n.length === 1 ? 0 : 1]}. ${win ? win.map(w => `${keyName(w.k)}, ${pct(w.v / total)}`).join('; ') : `El més votat, ${pct(x.n[0] / total)}`}.`;
+    // Si l'equip ha triat qui se l'emporta, només se'n diu el nom: ni els vots ni quin tros és.
+    const hand = !!(res[c.id]?.length && p.choice?.[c.id]?.length);
+    const win = !hand && res[c.id]?.length && d.win?.[c.id]?.length === res[c.id].length ? res[c.id].map((k, i) => ({ k, v: d.win[c.id][i] })) : null;
+    const line = hand ? res[c.id].map(k => `<b>${esc(keyName(k))}</b>`).join(' · ') : win ? win.map(w => `<b>${esc(keyName(w.k))}</b>, amb el ${pct(w.v / total)}`).join(' · ') : x.n.length === 1 ? `Tots els vots, per a la mateixa ${who[0]}` : `El més votat en té el ${pct(x.n[0] / total)}`;
+    const label = `${c.name}: ${total} ${total === 1 ? 'vot' : 'vots'} entre ${x.n.length} ${who[x.n.length === 1 ? 0 : 1]}. ${hand ? res[c.id].map(keyName).join('; ') : win ? win.map(w => `${keyName(w.k)}, ${pct(w.v / total)}`).join('; ') : `El més votat, ${pct(x.n[0] / total)}`}.`;
     return `<li class="bn-mu" role="img" aria-label="${esc(label)}"><h3>${esc(c.name)}</h3>${tallyDonut(x.n, win && d.win[c.id])}
       <p>${x.b} ${x.b === 1 ? 'papereta' : 'paperetes'} · ${nPl(total, 'vot', 'vots')} · ${x.n.length} ${who[x.n.length === 1 ? 0 : 1]}</p><p class="bn-mu-w">${line}</p></li>`;
   };
