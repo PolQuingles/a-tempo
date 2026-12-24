@@ -6,7 +6,8 @@
 /* Una votació de bandes és una enquesta (polls/<id>) amb kind 'bandes':
  *   { kind, title, description, cats: [{ id, name, desc, pair, sec, win }], picks (persones per categoria), win (bandes per
  *     categoria), sections, out (qui no hi participa), selfOk, closesAt, closed, draft, annId (l'anunci que la presenta),
- *     ties: { categoria: [claus] } (el desempat), results: { categoria: [claus] } (el palmarès publicat), resultsAt }
+ *     ties: { categoria: [claus] } (el desempat), choice: { categoria: [claus] } (qui s'emporta la banda quan ho decideix l'equip
+ *     i no els vots: algú que no ve a la Nit, o que ja la va guanyar), results: { categoria: [claus] } (el palmarès publicat), resultsAt }
  * Cada vot és pollVotes/<votació>_<persona> = { pollId, memberId, section, picks: { categoria: [persones] }, n, at, uid }. Les
  * regles ja hi deixen escriure només el propi vot i llegir-los tots només a qui porta el tauler; l'app no ensenya enlloc qui ha
  * votat qui: l'equip en veu els recomptes. Una clau és una persona o, a les de parella, les dues ordenades i unides amb «+».
@@ -105,9 +106,11 @@ function bandesClean(p, c, list, voter, secOf) {
   return c.pair && out.length !== 2 ? [] : out;
 }
 /** Qui s'emporta la banda: les w més votades. Si n'hi ha d'empatades a la frontera, tied (les empatades) i open (quantes en
- *  falten); el desempat de l'equip (chosen) val si tria just les que falten d'entre les empatades. */
-function bandesWinners(c, rows, chosen) {
-  const w = c.win || 1;
+ *  falten); el desempat de l'equip (chosen) val si tria just les que falten d'entre les empatades. hand: qui ha triat l'equip a
+ *  mà, que passa davant dels vots (byHand; auto és qui guanyaria pels vots). */
+function bandesWinners(c, rows, chosen, hand) {
+  const w = c.win || 1, own = rows.filter(r => (hand || []).includes(r.key)).map(r => r.key);
+  if (own.length && own.length <= w) return { winners: own, tied: [], open: 0, cut: 0, byHand: true, auto: bandesWinners(c, rows, chosen) };
   if (rows.length <= w) return { winners: rows.map(r => r.key), tied: [], open: 0, cut: 0 };
   const cut = rows[w - 1].n;
   if (rows[w].n < cut) return { winners: rows.slice(0, w).map(r => r.key), tied: [], open: 0, cut };
@@ -131,7 +134,7 @@ function bandesTally(p, votes, people) {
       for (const k of c.pair ? [pairKey(got)] : got) counts.set(k, (counts.get(k) || 0) + 1);
     }
     const rows = [...counts].map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n || keyName(a.key).localeCompare(keyName(b.key), 'ca'));
-    return { cat: c, ballots, blank: valid.length - ballots, rows, ...bandesWinners(c, rows, p.ties?.[c.id]) };
+    return { cat: c, ballots, blank: valid.length - ballots, rows, ...bandesWinners(c, rows, p.ties?.[c.id], p.choice?.[c.id]) };
   });
   const per = new Map();
   const entry = id => { if (!per.has(id)) per.set(id, { id, cats: new Set(), votes: 0, wins: [] }); return per.get(id); };

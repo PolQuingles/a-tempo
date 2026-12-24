@@ -2475,6 +2475,32 @@ def main():
           out.menu = !!document.querySelector('.acct-item[data-act="bandes-open"]'); closeSheet(); await s(100);
           sheetBandesResults('bn1'); await s(400);
           out.pies = document.querySelectorAll('.bd-pie').length === 3 && document.querySelectorAll('.bd-idx .chip').length === 3 && !!document.querySelector('.bd-top');
+          // L'equip tria qui s'emporta una banda: la segona més votada (i es pot tornar als vots).
+          const choose = async (k, ...ids) => { document.querySelector(`[data-choose="${k}"]`).click(); await s(300);
+            document.querySelectorAll('.bd-ch input:checked').forEach(i => i.click()); ids.forEach(v => document.querySelector(`.bd-ch input[value="${v}"]`).click()); };
+          await choose('k1', id('Marc Bosch'), id('Pau Riera'));
+          out.choose = document.querySelectorAll('.bd-ch input').length === 3;
+          document.querySelector('.bd-ch input:not(:checked)').click(); await s(100);
+          out.choose = out.choose && document.querySelectorAll('.bd-ch input:checked').length === 2;
+          document.querySelector('#bc-ok').click(); await s(400);
+          const won = () => [...document.querySelectorAll('.bd-wl li')].find(l => l.querySelector('[data-choose="k1"]')).innerText;
+          out.choose = out.choose && won().includes('Pau Riera') && !won().includes('Laia Ferrer') && /Triat per l’equip/i.test(won()) && S.polls.get('bn1').choice.k1.length === 2;
+          closeSheet(); bandesGala('bn1'); await s(200);
+          for (let k = 0; k < 3; k++) { document.querySelector('.gala [data-g="next"]').click(); await s(120); }
+          const gw = document.querySelector('.gala-w').innerText;
+          out.chooseGala = gw.includes('Pau Riera') && gw.includes('Marc Bosch') && !gw.includes('Laia Ferrer');
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await s(200);
+          // Amb el palmarès publicat, el canvi també hi va; i «Com s'ha votat» no en diu els vots.
+          const q3 = { ...clone(S.polls.get('bn1')), results: { k1: [id('Marc Bosch'), id('Pau Riera')], k2: [id('Laia Ferrer')] }, resultsAt: now };
+          S.polls.set('bn1', q3); persist('polls', 'bn1', q3, 10); render(); await s(300);
+          const mu1 = document.querySelector('.bn-mu .bn-mu-w')?.textContent || '';
+          out.chooseMute = mu1.includes('Pau Riera') && !mu1.includes('%');
+          sheetBandesResults('bn1'); await s(400);
+          document.querySelector('[data-choose="k1"]').click(); await s(300); document.querySelector('#bc-auto').click(); await s(400);
+          const q4 = S.polls.get('bn1');
+          out.chooseBack = !q4.choice.k1 && q4.results.k1.includes(id('Laia Ferrer')) && !q4.results.k1.includes(id('Pau Riera')) && !!q4.choiceAt;
+          const q5 = clone(q4); for (const k of ['results', 'resultsAt', 'choice', 'choiceAt']) delete q5[k];
+          S.polls.set('bn1', q5); persist('polls', 'bn1', q5, 10); flushAll(); render(); await s(300);
           closeSheet(); bandesGala('bn1'); await s(200);
           const g = document.querySelector('.gala'), nx = async () => { g.querySelector('[data-g="next"]').click(); await s(150); };
           await nx(); await nx(); out.galaFin = /els finalistes són/i.test(g.innerText) && g.innerText.includes('Pau Riera');
@@ -2495,6 +2521,8 @@ def main():
                          ("invite", "la invitació té el compte enrere per hores, l'etiqueta i «afegeix-la al calendari»"),
                          ("prog", "el programa, la informació pràctica i la inscripció al sopar"), ("ics", "el calendari porta l'hora, el nom i l'etiqueta"),
                          ("menu", "la Nit surt al menú del compte"), ("pies", "els resultats tenen l'anell de cada categoria, l'índex i qui ha rebut més vots"),
+                         ("choose", "l'equip pot triar qui s'emporta una banda"), ("chooseGala", "i la gala ja anuncia qui ha triat"),
+                         ("chooseMute", "sense dir a ningú quants vots tenia"), ("chooseBack", "i es pot tornar als vots, també amb el palmarès publicat"),
                          ("galaFin", "a la gala, primer els finalistes"), ("galaWin", "i després qui s'emporta la banda"),
                          ("suspense", "amb un moment de suspens"), ("reveal", "que es pot saltar tocant la pantalla"), ("galaEnd", "i al final, el palmarès sencer")]:
             check(r.get(k), label, str(r))

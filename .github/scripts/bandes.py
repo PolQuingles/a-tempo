@@ -82,7 +82,8 @@ def tally(pid, p, votes, sec_of):
         for k in counts:
             for mid in k.split("+"):
                 got.setdefault(mid, set()).add(c["id"])
-        if results.get(c.get("id")):
+        # Si qui se l'emporta l'ha triat l'equip a mà (choice), no se'n diuen els vots.
+        if results.get(c.get("id")) and not (p.get("choice") or {}).get(c["id"]):
             win[c["id"]] = [counts.get(k, 0) for k in results[c["id"]]]
     return {"cats": cats, "win": win, "me": {mid: len(s) for mid, s in got.items()}}
 

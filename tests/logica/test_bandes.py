@@ -36,6 +36,7 @@ igual(x["me"], {"b": 3, "c": 2, "a": 1}, "en quantes categories ha rebut vots ca
 igual(x["win"], {}, "sense palmarès, cap vot de ningú")
 x2 = bandes.tally("q", {**p, "results": {"k1": ["a"], "k2": ["b+c"]}}, votes, sec_of)
 igual(x2["win"], {"k1": [2], "k2": [1]}, "amb el palmarès, els vots de cada guanyador")
+igual(bandes.tally("q", {**p, "results": {"k1": ["a"], "k2": ["b+c"]}, "choice": {"k1": ["a"]}}, votes, sec_of)["win"], {"k2": [1]}, "si l'ha triat l'equip, no se'n diuen els vots")
 igual(bandes.sig(x) == bandes.sig(json.loads(json.dumps(x))) and bandes.sig(x) != bandes.sig(x2), True, "la signatura només canvia si canvien els números")
 
 today = datetime.date(2027, 2, 1)
